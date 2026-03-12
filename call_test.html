@@ -1,0 +1,1371 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Audio Call Test Panel (Debug + Popup + Ringtone + Mic)</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 20px;
+    }
+    input, button {
+      padding: 8px;
+      margin: 4px 0;
+      width: 420px;
+      max-width: 100%;
+      box-sizing: border-box;
+    }
+    button {
+      cursor: pointer;
+      width: auto;
+      min-width: 140px;
+      margin-right: 8px;
+    }
+    pre {
+      background: #111;
+      color: #0f0;
+      padding: 12px;
+      height: 360px;
+      overflow: auto;
+      white-space: pre-wrap;
+      border-radius: 6px;
+    }
+    .row { margin-bottom: 12px; }
+    .status {
+      font-weight: bold;
+      margin-top: 6px;
+    }
+    .muted {
+      color: #666;
+      font-size: 12px;
+    }
+    .call-state {
+      padding: 10px 12px;
+      border-radius: 8px;
+      margin: 12px 0;
+      background: #f5f5f5;
+      border: 1px solid #ddd;
+    }
+    .popup-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.4);
+      z-index: 9998;
+    }
+    .popup-card {
+      display: none;
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: min(92vw, 420px);
+      background: #fff;
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow: 0 12px 36px rgba(0,0,0,0.25);
+      z-index: 9999;
+      border: 1px solid #ddd;
+    }
+    .popup-title {
+      font-size: 20px;
+      font-weight: bold;
+      margin-bottom: 8px;
+    }
+    .popup-text {
+      margin-bottom: 14px;
+      color: #333;
+    }
+    .popup-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .popup-actions button {
+      min-width: 110px;
+    }
+  </style>
+</head>
+<body>
+
+  <h2>Audio Call Test Panel (Debug)</h2>
+
+  <div class="row">
+    <label>API Base</label><br/>
+    <input id="apiBase" value="http://127.0.0.1:6060" />
+  </div>
+
+  <div class="row">
+    <label>WS Base</label><br/>
+    <input id="wsBase" value="ws://127.0.0.1:6060" />
+  </div>
+
+  <div class="call-state">
+    <div><strong>Current Call State:</strong> <span id="callStateText">idle</span></div>
+    <div class="muted" id="callStateMeta">No active call</div>
+    <div class="muted">WS: <span id="wsStatusText">disconnected</span> | User ID: <span id="wsUserIdText">-</span></div>
+  </div>
+
+  <hr/>
+
+  <h3>Register</h3>
+
+  <div class="row">
+    <input id="reg_full_name" placeholder="full name" />
+  </div>
+
+  <div class="row">
+    <input id="reg_email" placeholder="email" />
+  </div>
+
+  <div class="row">
+    <input id="reg_password" type="password" placeholder="password" />
+  </div>
+
+  <div class="row">
+    <input id="reg_confirm_password" type="password" placeholder="confirm password" />
+  </div>
+
+  <div class="row">
+    <button type="button" onclick="registerUser()">Register</button>
+  </div>
+
+  <hr/>
+
+  <h3>Verify OTP</h3>
+
+  <div class="row">
+    <input id="otp_email" placeholder="email" />
+  </div>
+
+  <div class="row">
+    <input id="otp_code" placeholder="otp code" />
+  </div>
+
+  <div class="row">
+    <input id="otp_purpose" value="REGISTER" placeholder="REGISTER or RESET" />
+  </div>
+
+  <div class="row">
+    <button type="button" onclick="verifyOTP()">Verify OTP</button>
+  </div>
+
+  <hr/>
+
+  <h3>Login</h3>
+
+  <div class="row">
+    <label>Login Path</label><br/>
+    <input id="loginPath" value="/accounts/login/" />
+  </div>
+
+  <div class="row">
+    <label>JWT Token Path</label><br/>
+    <input id="tokenPath" value="/accounts/token/" />
+  </div>
+
+  <div class="row">
+    <label>JWT Refresh Path</label><br/>
+    <input id="refreshPath" value="/accounts/token/refresh/" />
+  </div>
+
+  <div class="row">
+    <input id="email" placeholder="email" />
+  </div>
+
+  <div class="row">
+    <input id="password" type="password" placeholder="password" />
+  </div>
+
+  <div class="row">
+    <button type="button" onclick="login()">Login</button>
+    <button type="button" onclick="getJwtToken()">Get JWT Token</button>
+    <button type="button" onclick="refreshAccessToken()">Refresh Token</button>
+    <button type="button" onclick="logout()">Logout</button>
+  </div>
+
+  <div class="row">
+    <button type="button" onclick="testProtectedEndpoint()">Test Protected API</button>
+    <button type="button" onclick="unlockAudio()">Unlock Audio</button>
+    <span class="muted">Unlock Audio helps browser allow ringtone playback</span>
+  </div>
+  <div class="row">
+    <label><input type="checkbox" id="preventReloadToggle" /> Prevent page reload</label>
+    <span class="muted">Useful if Live Server or extensions are auto-refreshing</span>
+  </div>
+
+  <div class="row">
+    <label>Access Token</label><br/>
+    <input id="accessToken" placeholder="access token" />
+  </div>
+
+  <div class="row">
+    <label>Refresh Token</label><br/>
+    <input id="refreshToken" placeholder="refresh token" />
+  </div>
+
+  <div class="row">
+    <div id="authStatus" class="status">Not logged in</div>
+  </div>
+
+  <hr/>
+
+  <h3>WebSocket</h3>
+
+  <div class="row">
+    <button type="button" onclick="connectWS()">Connect WS</button>
+    <button type="button" onclick="disconnectWS()">Disconnect WS</button>
+  </div>
+
+  <hr/>
+
+  <h3>Call</h3>
+
+  <div class="row">
+    <input id="calleeId" placeholder="callee user id" />
+  </div>
+
+  <div class="row">
+    <button type="button" onclick="startCall()">Start Call</button>
+  </div>
+
+  <div class="row">
+    <input id="callId" placeholder="call uuid" />
+  </div>
+
+  <div class="row">
+    <button type="button" onclick="acceptCall()">Accept</button>
+    <button type="button" onclick="rejectCall()">Reject</button>
+    <button type="button" onclick="endCall()">End</button>
+  </div>
+
+  <div class="row">
+    <button type="button" onclick="getAgoraToken()">Get Agora Token</button>
+  </div>
+
+  <h3>Logs</h3>
+
+  <div class="row">
+    <button type="button" onclick="clearLog()">Clear Log</button>
+    <button type="button" onclick="dumpState()">Dump State</button>
+  </div>
+
+  <pre id="log"></pre>
+
+
+  <div id="incomingBackdrop" class="popup-backdrop"></div>
+  <div id="incomingCallPopup" class="popup-card">
+    <div class="popup-title">Incoming Audio Call</div>
+    <div class="popup-text" id="incomingCallText">Someone is calling you...</div>
+    <div class="popup-actions">
+      <button type="button" onclick="acceptIncomingFromPopup()">Accept</button>
+      <button type="button" onclick="rejectIncomingFromPopup()">Reject</button>
+      <button type="button" onclick="hideIncomingCallPopup()">Close</button>
+    </div>
+    <div class="popup-audio">
+      <audio id="popupAudio" controls autoplay style="width:100%;margin-top:10px;"></audio>
+    </div>
+    <div class="popup-debug">
+      <div id="popupDebugLog" style="background:#eee;color:#333;padding:8px;margin-top:8px;border-radius:6px;font-size:12px;max-height:120px;overflow:auto;"></div>
+    </div>
+  </div>
+  <audio id="ringtoneAudio" loop preload="auto"></audio>
+  <audio id="popAudio" preload="auto"></audio>
+  <audio id="outgoingRingtoneAudio" loop preload="auto"></audio>
+  <audio id="acceptToneAudio" preload="auto"></audio>
+
+<!-- Debug Section -->
+<div class="row">
+  <button type="button" onclick="dumpState()">Dump Debug State</button>
+  <button type="button" onclick="clearLog()">Clear Debug Log</button>
+  <span class="muted">Debug log is shown below. All popup and audio events are logged.</span>
+</div>
+<pre id="log"></pre>
+
+<script>
+  let ws = null;
+  let incomingCallData = null;
+  let localMicStream = null;
+  let audioUnlocked = false;
+  const LOG_STORAGE_KEY = "audio_call_debug_log";
+  // Bug tracking log
+  function bugLog(msg, data) {
+    const el = document.getElementById("popupDebugLog");
+    let entry = `[${new Date().toISOString()}] ${msg}`;
+    if (data) entry += `\n${safeStringify(data)}`;
+    el.textContent += entry + "\n";
+    el.scrollTop = el.scrollHeight;
+    log(msg, data);
+  }
+
+  // Show popup with audio
+  function showIncomingCallPopup(callData) {
+    incomingCallData = callData;
+    document.getElementById("incomingBackdrop").style.display = "block";
+    document.getElementById("incomingCallPopup").style.display = "block";
+    document.getElementById("incomingCallText").textContent = `Incoming call from user ${callData.caller_id || "unknown"}`;
+    bugLog("Incoming call popup shown", callData);
+    // Play ringtone
+    const ringtone = document.getElementById("ringtoneAudio");
+    ringtone.src = "https://actions.google.com/sounds/v1/alarms/alarm_clock.ogg";
+    ringtone.play().catch(e => bugLog("Ringtone play error", e));
+    // Optionally play incoming audio stream if available
+    const popupAudio = document.getElementById("popupAudio");
+    popupAudio.src = callData.audio_url || "";
+    popupAudio.style.display = callData.audio_url ? "block" : "none";
+  }
+
+  function hideIncomingCallPopup() {
+    document.getElementById("incomingBackdrop").style.display = "none";
+    document.getElementById("incomingCallPopup").style.display = "none";
+    bugLog("Incoming call popup hidden");
+    // Stop ringtone
+    document.getElementById("ringtoneAudio").pause();
+    document.getElementById("ringtoneAudio").currentTime = 0;
+    // Stop popup audio
+    const popupAudio = document.getElementById("popupAudio");
+    popupAudio.pause();
+    popupAudio.src = "";
+  }
+
+  // Simulate incoming call for debug
+  window.simulateIncomingCall = function() {
+    showIncomingCallPopup({ call_id: "debug123", caller_id: 42, audio_url: "" });
+  }
+
+  function safeStringify(value) {
+    try {
+      return JSON.stringify(value, null, 2);
+    } catch (e) {
+      return String(value);
+    }
+  }
+
+  function tokenPreview(token) {
+    if (!token) return "";
+    if (token.length <= 24) return token;
+    return token.slice(0, 12) + " ... " + token.slice(-12);
+  }
+
+  function persistLog() {
+    const el = document.getElementById("log");
+    localStorage.setItem(LOG_STORAGE_KEY, el.textContent);
+  }
+
+  function restoreLog() {
+    const oldLog = localStorage.getItem(LOG_STORAGE_KEY);
+    if (oldLog) {
+      document.getElementById("log").textContent = oldLog;
+    }
+  }
+
+  function clearLog() {
+    document.getElementById("log").textContent = "";
+    localStorage.removeItem(LOG_STORAGE_KEY);
+    console.clear();
+  }
+
+  function log(msg, obj = null) {
+    const el = document.getElementById("log");
+    const ts = new Date().toISOString();
+    el.textContent += `[${ts}] ${msg}\n`;
+    if (obj !== null) {
+      el.textContent += safeStringify(obj) + "\n";
+    }
+    el.scrollTop = el.scrollHeight;
+    persistLog();
+  }
+
+  function setCallState(state, meta = "") {
+    document.getElementById("callStateText").textContent = state;
+    document.getElementById("callStateMeta").textContent = meta || "";
+    log("Call state updated", { state, meta });
+  }
+
+  function setWsStatus(status, userId = null) {
+    document.getElementById("wsStatusText").textContent = status;
+    document.getElementById("wsUserIdText").textContent = userId !== null ? String(userId) : "-";
+  }
+
+  function getUserIdFromToken() {
+    const token = getAccessToken();
+    if (!token) return null;
+    try {
+      const payload = token.split(".")[1];
+      const json = atob(payload.replace(/-/g, "+").replace(/_/g, "/"));
+      const data = JSON.parse(json);
+      return data.user_id ?? null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function dumpState() {
+    log("Current UI state", {
+      apiBase: getApiBase(),
+      wsBase: getWsBase(),
+      loginPath: getLoginPath(),
+      tokenPath: getTokenPath(),
+      refreshPath: getRefreshPath(),
+      email: document.getElementById("email").value.trim(),
+      calleeId: document.getElementById("calleeId").value.trim(),
+      callId: document.getElementById("callId").value.trim(),
+      accessTokenPreview: tokenPreview(getAccessToken()),
+      refreshTokenPreview: tokenPreview(getRefreshToken()),
+      wsReadyState: ws ? ws.readyState : null,
+      incomingCallData,
+      hasMicStream: !!localMicStream,
+      audioUnlocked
+    });
+  }
+
+  window.onerror = function(message, source, lineno, colno, error) {
+    log("window.onerror", {
+      message,
+      source,
+      lineno,
+      colno,
+      stack: error && error.stack ? error.stack : null
+    });
+  };
+
+  window.onunhandledrejection = function(event) {
+    log("Unhandled Promise Rejection", {
+      reason: event.reason
+    });
+  };
+
+  window.addEventListener("beforeunload", function(e) {
+    if (window.preventReload === true) {
+      e.preventDefault();
+      e.returnValue = "";
+    }
+    log("Page beforeunload");
+    saveConfig();
+    stopRingtone();
+    stopMicTracks();
+  });
+
+  window.addEventListener("load", function() {
+    restoreLog();
+    log("Page loaded");
+    loadConfig();
+    loadSavedTokens();
+    setupRingtone();
+    setupPop();
+    setupOutgoingRingtone();
+    setupAcceptTone();
+    dumpState();
+  });
+
+  function getApiBase() {
+    return document.getElementById("apiBase").value.trim().replace(/\/$/, "");
+  }
+
+  function getWsBase() {
+    return document.getElementById("wsBase").value.trim().replace(/\/$/, "");
+  }
+
+  function getLoginPath() {
+    return document.getElementById("loginPath").value.trim();
+  }
+
+  function getTokenPath() {
+    return document.getElementById("tokenPath").value.trim();
+  }
+
+  function getRefreshPath() {
+    return document.getElementById("refreshPath").value.trim();
+  }
+
+  function getAccessToken() {
+    return document.getElementById("accessToken").value.trim();
+  }
+
+  function getRefreshToken() {
+    return document.getElementById("refreshToken").value.trim();
+  }
+
+  function setAuthStatus(text, ok = false) {
+    const el = document.getElementById("authStatus");
+    el.textContent = text;
+    el.style.color = ok ? "green" : "crimson";
+    log("Auth status updated", { text, ok });
+  }
+
+  function saveTokens(access, refresh) {
+    log("saveTokens called", {
+      accessPreview: tokenPreview(access),
+      refreshPreview: tokenPreview(refresh)
+    });
+
+    if (access) {
+      localStorage.setItem("access_token", access);
+      document.getElementById("accessToken").value = access;
+    }
+    if (refresh) {
+      localStorage.setItem("refresh_token", refresh);
+      document.getElementById("refreshToken").value = refresh;
+    }
+    if (access) {
+      setAuthStatus("Logged in", true);
+    }
+  }
+
+  function clearTokens() {
+    localStorage.removeItem("access_token");
+    localStorage.removeItem("refresh_token");
+    document.getElementById("accessToken").value = "";
+    document.getElementById("refreshToken").value = "";
+    setAuthStatus("Not logged in", false);
+    log("Tokens cleared");
+  }
+
+  function loadSavedTokens() {
+    const access = localStorage.getItem("access_token") || "";
+    const refresh = localStorage.getItem("refresh_token") || "";
+
+    if (access) document.getElementById("accessToken").value = access;
+    if (refresh) document.getElementById("refreshToken").value = refresh;
+
+    if (access) {
+      setAuthStatus("Token loaded from localStorage", true);
+      log("Saved token loaded", {
+        accessPreview: tokenPreview(access),
+        refreshPreview: tokenPreview(refresh)
+      });
+    } else {
+      setAuthStatus("Not logged in", false);
+    }
+  }
+
+  function saveConfig() {
+    localStorage.setItem("apiBase", document.getElementById("apiBase").value.trim());
+    localStorage.setItem("wsBase", document.getElementById("wsBase").value.trim());
+    localStorage.setItem("loginPath", document.getElementById("loginPath").value.trim());
+    localStorage.setItem("tokenPath", document.getElementById("tokenPath").value.trim());
+    localStorage.setItem("refreshPath", document.getElementById("refreshPath").value.trim());
+    localStorage.setItem("saved_email", document.getElementById("email").value.trim());
+    localStorage.setItem("prevent_reload", document.getElementById("preventReloadToggle").checked ? "1" : "0");
+
+    log("Config saved", {
+      apiBase: localStorage.getItem("apiBase"),
+      wsBase: localStorage.getItem("wsBase"),
+      loginPath: localStorage.getItem("loginPath"),
+      tokenPath: localStorage.getItem("tokenPath"),
+      refreshPath: localStorage.getItem("refreshPath"),
+      saved_email: localStorage.getItem("saved_email"),
+      prevent_reload: localStorage.getItem("prevent_reload")
+    });
+  }
+
+  function loadConfig() {
+    const apiBase = localStorage.getItem("apiBase");
+    const wsBase = localStorage.getItem("wsBase");
+    const loginPath = localStorage.getItem("loginPath");
+    const tokenPath = localStorage.getItem("tokenPath");
+    const refreshPath = localStorage.getItem("refreshPath");
+    const email = localStorage.getItem("saved_email");
+    const preventReload = localStorage.getItem("prevent_reload");
+
+    if (apiBase) document.getElementById("apiBase").value = apiBase;
+    if (wsBase) document.getElementById("wsBase").value = wsBase;
+    if (loginPath) document.getElementById("loginPath").value = loginPath;
+    if (tokenPath) document.getElementById("tokenPath").value = tokenPath;
+    if (refreshPath) document.getElementById("refreshPath").value = refreshPath;
+    if (email) document.getElementById("email").value = email;
+    if (preventReload !== null) {
+      document.getElementById("preventReloadToggle").checked = preventReload === "1";
+      window.preventReload = preventReload === "1";
+    }
+
+    log("Config loaded", {
+      apiBase,
+      wsBase,
+      loginPath,
+      tokenPath,
+      refreshPath,
+      email,
+      preventReload
+    });
+  }
+
+  document.addEventListener("change", function(e) {
+    if (e.target && e.target.id === "preventReloadToggle") {
+      window.preventReload = e.target.checked;
+      log("Prevent reload toggled", { enabled: window.preventReload });
+    }
+  });
+
+  function setupRingtone() {
+    const audio = document.getElementById("ringtoneAudio");
+    if (!audio.src) {
+      audio.src = "data:audio/wav;base64,UklGRl9vAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YTtvAAAAAICAgICAgICAgICAgICAgP///wAAAP///wAAAP///4CAgICAgICAgICAgICAgID///8AAAD///8AAAD///+AgICAgICAgICAgICAgICA////AAAA////AAAA////gICAgICAgICAgICAgICAgP///wAAAP///wAAAP///4CAgICAgICAgICAgICAgID///8AAAD///8AAAD///+AgICAgICAgICAgICAgICA";
+    }
+    audio.volume = 0.8;
+    log("Ringtone initialized");
+  }
+
+  function setupPop() {
+    const audio = document.getElementById("popAudio");
+    if (!audio.src) {
+      audio.src = "data:audio/wav;base64,UklGRm1vAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YTkvAAAAf39/f39/f3///wAAAP///wAAAP///39/f39/f39/f3///wAAAP///wAAAP///39/f39/f39/fw==";
+    }
+    audio.volume = 0.7;
+    log("Pop sound initialized");
+  }
+
+  function setupOutgoingRingtone() {
+    const audio = document.getElementById("outgoingRingtoneAudio");
+    if (!audio.src) {
+      audio.src = "data:audio/wav;base64,UklGRl9vAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YTtvAAAAAICAgICAgICAgICAgICAgP///wAAAP///wAAAP///4CAgICAgICAgICAgICAgID///8AAAD///8AAAD///+AgICAgICAgICAgICAgICA////AAAA////AAAA////gICAgICAgICAgICAgICAgP///wAAAP///wAAAP///4CAgICAgICAgICAgICAgID///8AAAD///8AAAD///+AgICAgICAgICAgICAgICA";
+    }
+    audio.volume = 0.6;
+    log("Outgoing ringtone initialized");
+  }
+
+  function setupAcceptTone() {
+    const audio = document.getElementById("acceptToneAudio");
+    if (!audio.src) {
+      audio.src = "data:audio/wav;base64,UklGRm5vAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YTsvAAAAf39/f39/f3///wAAAP///wAAAP///39/f39/f39/f3///wAAAP///wAAAP///39/f39/f39/f39/";
+    }
+    audio.volume = 0.8;
+    log("Accept tone initialized");
+  }
+
+  async function playPop() {
+    const audio = document.getElementById("popAudio");
+    try {
+      audio.currentTime = 0;
+      await audio.play();
+      log("Pop sound played");
+    } catch (err) {
+      log("Pop play failed", {
+        message: err.message,
+        name: err.name,
+        hint: "Click Unlock Audio once, then try again."
+      });
+    }
+  }
+
+  async function playOutgoingRingtone() {
+    const audio = document.getElementById("outgoingRingtoneAudio");
+    try {
+      await audio.play();
+      log("Outgoing ringtone started");
+    } catch (err) {
+      log("Outgoing ringtone failed", {
+        message: err.message,
+        name: err.name,
+        hint: "Click Unlock Audio once, then try again."
+      });
+    }
+  }
+
+  function stopOutgoingRingtone() {
+    const audio = document.getElementById("outgoingRingtoneAudio");
+    audio.pause();
+    audio.currentTime = 0;
+    log("Outgoing ringtone stopped");
+  }
+
+  async function playAcceptTone() {
+    const audio = document.getElementById("acceptToneAudio");
+    try {
+      audio.currentTime = 0;
+      await audio.play();
+      log("Accept tone played");
+    } catch (err) {
+      log("Accept tone failed", {
+        message: err.message,
+        name: err.name,
+        hint: "Click Unlock Audio once, then try again."
+      });
+    }
+  }
+
+  async function unlockAudio() {
+    const audio = document.getElementById("ringtoneAudio");
+    const popAudio = document.getElementById("popAudio");
+    const outgoingAudio = document.getElementById("outgoingRingtoneAudio");
+    const acceptAudio = document.getElementById("acceptToneAudio");
+    try {
+      audio.muted = true;
+      await audio.play();
+      audio.pause();
+      audio.currentTime = 0;
+      audio.muted = false;
+      if (popAudio) {
+        popAudio.muted = true;
+        await popAudio.play();
+        popAudio.pause();
+        popAudio.currentTime = 0;
+        popAudio.muted = false;
+      }
+      if (outgoingAudio) {
+        outgoingAudio.muted = true;
+        await outgoingAudio.play();
+        outgoingAudio.pause();
+        outgoingAudio.currentTime = 0;
+        outgoingAudio.muted = false;
+      }
+      if (acceptAudio) {
+        acceptAudio.muted = true;
+        await acceptAudio.play();
+        acceptAudio.pause();
+        acceptAudio.currentTime = 0;
+        acceptAudio.muted = false;
+      }
+      audioUnlocked = true;
+      log("Audio unlocked successfully");
+    } catch (err) {
+      log("Audio unlock failed", {
+        message: err.message,
+        name: err.name
+      });
+    }
+  }
+
+  async function playRingtone() {
+    const audio = document.getElementById("ringtoneAudio");
+    try {
+      await audio.play();
+      log("Ringtone started");
+      if (window.debugTerminal) {
+        window.debugTerminal.log("Ringtone started");
+      }
+    } catch (err) {
+      log("Ringtone play failed", {
+        message: err.message,
+        name: err.name,
+        hint: "Click Unlock Audio once, then try again."
+      });
+      if (window.debugTerminal) {
+        window.debugTerminal.log("Ringtone play failed", err);
+      }
+    }
+  }
+
+  function stopRingtone() {
+    const audio = document.getElementById("ringtoneAudio");
+    audio.pause();
+    audio.currentTime = 0;
+    log("Ringtone stopped");
+    if (window.debugTerminal) {
+      window.debugTerminal.log("Ringtone stopped");
+    }
+  }
+
+  function showIncomingCallPopup(data) {
+    incomingCallData = data;
+    const callId = data.call_id || "";
+    document.getElementById("callId").value = callId;
+    document.getElementById("incomingCallText").textContent =
+      `Incoming ${data.call_type || "audio"} call from user ${data.from_user_id || "unknown"}. Call ID: ${callId}`;
+    document.getElementById("incomingBackdrop").style.display = "block";
+    document.getElementById("incomingCallPopup").style.display = "block";
+    setCallState("ringing", `Incoming call: ${callId}`);
+    playPop();
+    playRingtone();
+    log("Incoming popup shown", data);
+    if (window.debugTerminal) {
+      window.debugTerminal.log("Popup shown: Incoming call", data);
+    }
+  }
+
+  function hideIncomingCallPopup() {
+    document.getElementById("incomingBackdrop").style.display = "none";
+    document.getElementById("incomingCallPopup").style.display = "none";
+    stopRingtone();
+    log("Incoming popup hidden");
+    if (window.debugTerminal) {
+      window.debugTerminal.log("Popup hidden");
+    }
+  }
+
+  async function requestMicPermission() {
+    try {
+      log("Requesting microphone permission...");
+      localMicStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const tracks = localMicStream.getAudioTracks().map(track => ({
+        label: track.label,
+        enabled: track.enabled,
+        muted: track.muted,
+        readyState: track.readyState
+      }));
+      log("Microphone permission granted", { tracks });
+      setCallState("mic-ready", "Microphone permission granted");
+      return localMicStream;
+    } catch (err) {
+      log("Microphone permission failed", {
+        message: err.message,
+        name: err.name,
+        hint: "On non-HTTPS pages many browsers block mic permission, except localhost."
+      });
+      throw err;
+    }
+  }
+
+  function stopMicTracks() {
+    if (localMicStream) {
+      localMicStream.getTracks().forEach(track => track.stop());
+      localMicStream = null;
+      log("Local mic tracks stopped");
+    }
+  }
+
+  async function acceptIncomingFromPopup() {
+    if (!incomingCallData || !incomingCallData.call_id) {
+      log("No incoming call data found for popup accept");
+      return;
+    }
+    document.getElementById("callId").value = incomingCallData.call_id;
+    bugLog("Accept incoming call clicked", incomingCallData);
+    await acceptCall();
+    hideIncomingCallPopup();
+  }
+
+  async function rejectIncomingFromPopup() {
+    if (!incomingCallData || !incomingCallData.call_id) {
+      log("No incoming call data found for popup reject");
+      hideIncomingCallPopup();
+      return;
+    }
+    document.getElementById("callId").value = incomingCallData.call_id;
+    bugLog("Reject incoming call clicked", incomingCallData);
+    await rejectCall();
+    hideIncomingCallPopup();
+    setCallState("rejected", `Rejected call: ${incomingCallData.call_id}`);
+    incomingCallData = null;
+  }
+
+  async function apiFetch(path, method = "GET", body = null, useAuth = true) {
+    const access = getAccessToken();
+    const headers = {
+      "Content-Type": "application/json"
+    };
+
+    // CSRF token handling for POST, PUT, PATCH, DELETE
+    function getCookie(name) {
+      let cookieValue = null;
+      if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+          const cookie = cookies[i].trim();
+          if (cookie.substring(0, name.length + 1) === (name + '=')) {
+            cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+            break;
+          }
+        }
+      }
+      return cookieValue;
+    }
+
+    if (["POST", "PUT", "PATCH", "DELETE"].includes(method)) {
+      const csrftoken = getCookie('csrftoken');
+      if (csrftoken) {
+        headers["X-CSRFToken"] = csrftoken;
+      }
+    }
+
+    if (useAuth && access) {
+      headers["Authorization"] = `Bearer ${access}`;
+    }
+
+    const url = path.startsWith("http://") || path.startsWith("https://")
+      ? path
+      : getApiBase() + (path.startsWith("/") ? path : "/" + path);
+
+    log("API Request", {
+      method,
+      url,
+      headers: {
+        "Content-Type": headers["Content-Type"],
+        "Authorization": headers["Authorization"] ? `Bearer ${tokenPreview(access)}` : null,
+        "X-CSRFToken": headers["X-CSRFToken"] || null
+      },
+      body
+    });
+
+    let res;
+    try {
+      res = await fetch(url, {
+        method,
+        headers,
+        body: body ? JSON.stringify(body) : null
+      });
+    } catch (networkErr) {
+      const errObj = {
+        type: "network_error",
+        message: networkErr.message,
+        url
+      };
+      log("API Network Error", errObj);
+      throw errObj;
+    }
+
+    const contentType = res.headers.get("content-type") || "";
+    let data = null;
+    let rawText = "";
+
+    try {
+      rawText = await res.text();
+      if (contentType.includes("application/json") && rawText) {
+        data = JSON.parse(rawText);
+      } else {
+        data = rawText;
+      }
+    } catch (parseErr) {
+      data = rawText || null;
+    }
+
+    log("API Response", {
+      method,
+      url,
+      status: res.status,
+      statusText: res.statusText,
+      ok: res.ok,
+      contentType,
+      data
+    });
+
+    if (!res.ok) {
+      throw {
+        status: res.status,
+        statusText: res.statusText,
+        url,
+        data
+      };
+    }
+
+    return data;
+  }
+
+  async function registerUser() {
+    const full_name = document.getElementById("reg_full_name").value.trim();
+    const email = document.getElementById("reg_email").value.trim();
+    const password = document.getElementById("reg_password").value;
+    const confirm_password = document.getElementById("reg_confirm_password").value;
+
+    log("registerUser clicked", {
+      full_name,
+      email,
+      passwordLength: password.length,
+      confirmPasswordLength: confirm_password.length
+    });
+
+    if (!full_name || !email || !password || !confirm_password) {
+      log("Please fill full_name, email, password, confirm_password");
+      return;
+    }
+
+    try {
+      const data = await apiFetch("/accounts/register/", "POST", {
+        full_name,
+        email,
+        password,
+        confirm_password
+      }, false);
+      log("Register success", data);
+    } catch (err) {
+      log("Register failed", err);
+    }
+  }
+
+  async function verifyOTP() {
+    const email = document.getElementById("otp_email").value.trim();
+    const otp = document.getElementById("otp_code").value.trim();
+    const purpose = document.getElementById("otp_purpose").value.trim();
+
+    log("verifyOTP clicked", {
+      email,
+      otp,
+      purpose
+    });
+
+    if (!email || !otp || !purpose) {
+      log("Please fill email, otp, purpose");
+      return;
+    }
+
+    try {
+      const data = await apiFetch("/accounts/verify-otp/", "POST", {
+        email,
+        otp,
+        purpose
+      }, false);
+      log("OTP verify success", data);
+    } catch (err) {
+      log("OTP verify failed", err);
+    }
+  }
+
+  async function login() {
+    const email = document.getElementById("email").value.trim();
+    const password = document.getElementById("password").value;
+
+    log("login clicked", {
+      path: getLoginPath(),
+      email,
+      passwordLength: password.length
+    });
+
+    if (!email || !password) {
+      log("Please enter email and password");
+      return;
+    }
+
+    try {
+      const data = await apiFetch(getLoginPath(), "POST", {
+        email,
+        password
+      }, false);
+
+      const access = data && (data.access || data.token || "");
+      const refresh = data && (data.refresh || "");
+
+      if (!access) {
+        log("Login success but token missing in response", data);
+        return;
+      }
+
+      saveTokens(access, refresh);
+      saveConfig();
+      log("Login success", data);
+    } catch (err) {
+      log("Login failed", err);
+      setAuthStatus("Login failed", false);
+    }
+  }
+
+  async function getJwtToken() {
+    const email = document.getElementById("email").value.trim();
+    const password = document.getElementById("password").value;
+
+    log("getJwtToken clicked", {
+      path: getTokenPath(),
+      email,
+      passwordLength: password.length
+    });
+
+    if (!email || !password) {
+      log("Please enter email and password");
+      return;
+    }
+
+    try {
+      const primaryPayload = { email, password };
+      log("Trying JWT token with email payload", primaryPayload);
+
+      let data;
+      try {
+        data = await apiFetch(getTokenPath(), "POST", primaryPayload, false);
+      } catch (firstErr) {
+        log("JWT email payload failed, trying username fallback", firstErr);
+        const fallbackPayload = { username: email, password };
+        data = await apiFetch(getTokenPath(), "POST", fallbackPayload, false);
+      }
+
+      if (!data.access) {
+        log("JWT token response missing access", data);
+        return;
+      }
+
+      saveTokens(data.access, data.refresh || "");
+      saveConfig();
+      log("JWT token success", data);
+    } catch (err) {
+      log("JWT token failed", err);
+    }
+  }
+
+  async function refreshAccessToken() {
+    const refresh = getRefreshToken();
+
+    log("refreshAccessToken clicked", {
+      path: getRefreshPath(),
+      refreshPreview: tokenPreview(refresh)
+    });
+
+    if (!refresh) {
+      log("Refresh token not found");
+      return;
+    }
+
+    try {
+      const data = await apiFetch(getRefreshPath(), "POST", {
+        refresh
+      }, false);
+
+      if (!data.access) {
+        log("Refresh response missing access token", data);
+        return;
+      }
+
+      saveTokens(data.access, refresh);
+      log("Access token refreshed", data);
+    } catch (err) {
+      log("Refresh failed", err);
+    }
+  }
+
+  function logout() {
+    log("logout clicked");
+    disconnectWS();
+    clearTokens();
+    hideIncomingCallPopup();
+    stopMicTracks();
+    setCallState("idle", "Logged out");
+    log("Logged out");
+  }
+
+  function connectWS() {
+    const token = getAccessToken();
+
+    log("connectWS clicked", {
+      tokenPreview: tokenPreview(token)
+    });
+
+    if (!token) {
+      log("Login first");
+      setWsStatus("no-token");
+      return;
+    }
+
+    const url = `${getWsBase()}/ws/calls/?token=${encodeURIComponent(token)}`;
+    log("Opening WebSocket", { url });
+    setWsStatus("connecting", getUserIdFromToken());
+
+    try {
+      ws = new WebSocket(url);
+    } catch (err) {
+      log("WebSocket constructor failed", err);
+      return;
+    }
+
+    ws.onopen = () => {
+      log("WS connected", { url, readyState: ws.readyState });
+      setCallState("ws-connected", "Ready to send/receive call events");
+      setWsStatus("connected", getUserIdFromToken());
+    };
+
+    ws.onclose = (e) => {
+      log("WS closed", {
+        code: e.code,
+        reason: e.reason,
+        wasClean: e.wasClean,
+        readyState: ws ? ws.readyState : null
+      });
+      setCallState("ws-closed", `Code: ${e.code}`);
+      setWsStatus("closed");
+    };
+
+    ws.onerror = (e) => log("WS error", {
+      eventType: e.type,
+      readyState: ws ? ws.readyState : null
+    });
+
+    ws.onmessage = (e) => {
+      let data;
+      try {
+        data = JSON.parse(e.data);
+      } catch (err) {
+        data = { raw: e.data };
+      }
+
+      log("WS message", data);
+
+      if (data.call_id) {
+        document.getElementById("callId").value = data.call_id;
+        log("callId auto-filled from WS", { call_id: data.call_id });
+      }
+
+      if (data.type === "call_ringing") {
+        showIncomingCallPopup(data);
+      } else if (data.type === "connected") {
+        if (data.user_id !== undefined) {
+          setWsStatus("connected", data.user_id);
+        }
+      } else if (data.type === "call_accepted") {
+        setCallState("accepted", `Call accepted: ${data.call_id || ""}`);
+        hideIncomingCallPopup();
+        stopOutgoingRingtone();
+        playAcceptTone();
+    } else if (data.type === "call_rejected") {
+      setCallState("rejected", `Call rejected: ${data.call_id || ""}`);
+      hideIncomingCallPopup();
+      stopOutgoingRingtone();
+    } else if (data.type === "call_ended") {
+      setCallState("ended", `Call ended: ${data.call_id || ""}`);
+      hideIncomingCallPopup();
+      stopMicTracks();
+      stopOutgoingRingtone();
+    }
+  };
+  }
+
+  function disconnectWS() {
+    log("disconnectWS clicked", {
+      hasWs: !!ws,
+      readyState: ws ? ws.readyState : null
+    });
+
+    if (ws) {
+      ws.close(1000, "manual close");
+      ws = null;
+    }
+  }
+
+  async function startCall() {
+    try {
+      const calleeIdRaw = document.getElementById("calleeId").value.trim();
+      log("startCall clicked", { calleeIdRaw });
+
+      if (!calleeIdRaw) {
+        log("Please enter callee user id");
+        return;
+      }
+
+      const calleeId = parseInt(calleeIdRaw, 10);
+
+      if (Number.isNaN(calleeId)) {
+        log("callee user id must be a number");
+        return;
+      }
+
+      const payload = {
+        callee_id: calleeId,
+        call_type: "audio"
+      };
+
+      log("Sending start call request", payload);
+
+      const data = await apiFetch("/audio_call/calls/start/", "POST", payload);
+
+      log("Call started response", data);
+
+      let callId = null;
+
+      if (data.call_id) {
+        callId = data.call_id;
+        log("Using call_id from response", { callId });
+      } else if (data.id) {
+        callId = data.id;
+        log("Using id from response", { callId });
+      }
+
+      if (!callId) {
+        log("ERROR: No call id returned from backend", data);
+        return;
+      }
+
+      document.getElementById("callId").value = callId;
+      setCallState("outgoing-ringing", `Calling user ${calleeId} | Call ID: ${callId}`);
+      playOutgoingRingtone();
+    } catch (err) {
+      log("Start call failed", err);
+      console.error("startCall error:", err);
+    }
+  }
+
+  async function acceptCall() {
+    const id = document.getElementById("callId").value.trim();
+    log("acceptCall clicked", { callId: id });
+
+    if (!id) {
+      log("Call ID missing");
+      return;
+    }
+
+    try {
+      const data = await apiFetch(`/audio_call/calls/${id}/action/`, "POST", {
+        action: "accept"
+      });
+      log("Accepted", data);
+      hideIncomingCallPopup();
+      setCallState("accepted", `Accepted call: ${id}`);
+      playAcceptTone();
+      await requestMicPermission();
+    } catch (err) {
+      log("Accept failed", err);
+    }
+  }
+
+  async function rejectCall() {
+    const id = document.getElementById("callId").value.trim();
+    log("rejectCall clicked", { callId: id });
+
+    if (!id) {
+      log("Call ID missing");
+      return;
+    }
+
+    try {
+      const data = await apiFetch(`/audio_call/calls/${id}/action/`, "POST", {
+        action: "reject"
+      });
+      log("Rejected", data);
+      hideIncomingCallPopup();
+      stopOutgoingRingtone();
+      setCallState("rejected", `Rejected call: ${id}`);
+    } catch (err) {
+      log("Reject failed", err);
+    }
+  }
+
+  async function endCall() {
+    const id = document.getElementById("callId").value.trim();
+    log("endCall clicked", { callId: id });
+
+    if (!id) {
+      log("Call ID missing");
+      return;
+    }
+
+    try {
+      const data = await apiFetch(`/audio_call/calls/${id}/action/`, "POST", {
+        action: "end"
+      });
+      log("Call ended", data);
+      hideIncomingCallPopup();
+      stopMicTracks();
+      stopOutgoingRingtone();
+      setCallState("ended", `Ended call: ${id}`);
+    } catch (err) {
+      log("End failed", err);
+    }
+  }
+
+  async function getAgoraToken() {
+    const id = document.getElementById("callId").value.trim();
+    log("getAgoraToken clicked", { callId: id });
+
+    if (!id) {
+      log("Call ID missing");
+      return;
+    }
+
+    try {
+      const data = await apiFetch(`/audio_call/calls/${id}/token/`, "POST", {
+        role: "publisher"
+      });
+      log("Agora token", data);
+    } catch (err) {
+      log("Agora token failed", err);
+    }
+  }
+
+  async function testProtectedEndpoint() {
+    log("testProtectedEndpoint clicked");
+
+    try {
+      const data = await apiFetch("/audio_call/calls/start/", "OPTIONS", null, true);
+      log("Protected endpoint test result", data);
+    } catch (err) {
+      log("Protected endpoint test failed", err);
+    }
+  }
+</script>
+
+</body>
+</html>

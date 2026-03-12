@@ -1,0 +1,11 @@
+<h1>Live Online Visitors: <span id="count">0</span></h1>
+
+<script>
+const socket = new WebSocket("ws://127.0.0.1:7090/ws/visitors/");
+
+socket.onmessage = function(e){
+    const data = JSON.parse(e.data);
+    console.log("WS data:", data);   // debug
+    document.getElementById("count").innerText = data.online;
+}
+</script>
